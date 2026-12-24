@@ -17,34 +17,32 @@ _exclude:
   - ".cf-env.sh"
 
 _tasks:
-  - "mise trust"
-  - "mise install"
-  - "mise exec -- bun install"
-  - ["bash", "-c", "cd web && mise exec -- bun install && mise exec -- bun run build"]
-  - "mise exec -- bunx wrangler types"
+  # pinned node + bun, dependencies, .dev.vars, local D1 schema, Worker types, SPA build
+  - ["bash", "scripts/setup.sh"]
 
 _message_after_copy: |
-  Project generated. All project commands are mise tasks.
-  mise trust + mise install already ran — bun and node are pinned per mise.toml.
+  Project generated. All project commands are package.json scripts; `bun run` lists them.
+  scripts/setup.sh already ran: the node and bun that package.json pins, dependencies,
+  .dev.vars, local D1 migrations, Worker types and the SPA bundle.
 
   Next steps:
     bunx wrangler login       # one-time CF auth (or see headless below)
-    mise init                 # deps + .dev.vars + local migrations + remote D1 +
-                              # BETTER_AUTH_SECRET + remote migrations + initial
-                              # git commit (captures .copier-answers.yml so
-                              # `mise run update-from-template` works later)
-    mise dev                  # http://localhost:8787
-    mise deploy               # ship to *.workers.dev
+    bun run init              # setup + remote D1 + BETTER_AUTH_SECRET + remote
+                              # migrations + initial git commit (captures
+                              # .copier-answers.yml so
+                              # `bun run update-from-template` works later)
+    bun run dev               # http://localhost:8787
+    bun run deploy            # ship to *.workers.dev
 
   Billing (Stripe) is built in but dormant until configured:
-    mise run stripe:bootstrap # create meter + Pro prices, patch wrangler.jsonc
+    bun run stripe:bootstrap  # create meter + Pro prices, patch wrangler.jsonc
                               # (needs STRIPE_SECRET_KEY in env or .dev.vars)
-    mise run stripe:secrets   # upload Stripe secrets to the deployed Worker
+    bun run stripe:secrets    # upload Stripe secrets to the deployed Worker
   Until then, sign-up and the free chat tier work normally.
 
   init provisions remote resources only when wrangler is already authenticated;
   otherwise it prints a hint. Run
-  `mise run d1:create && mise run secret:put && mise run migrate:remote`
+  `bun run d1:create && bun run secret:put && bun run migrate:remote`
   manually after logging in. Requires `jq`.
 
   init's initial commit only fires when git is empty (no HEAD yet). If you
@@ -52,14 +50,12 @@ _message_after_copy: |
   in your first commit — `copier update` needs it.
 
   Headless Linux / no browser? `wrangler login` fails with
-  "Missing file or directory: xdg-open". Copy .env.local.example to
-  .env.local and fill in CLOUDFLARE_API_TOKEN (or the API key +
-  email fallback). mise loads it into every task automatically, and
-  `mise init --headless` validates the creds and handles the full remote
+  "Missing file or directory: xdg-open". Put CLOUDFLARE_API_TOKEN (or the API
+  key + email fallback) in .env.local, which bun loads into every script, and
+  `bun run init --headless` validates the creds and handles the full remote
   bootstrap in one shot.
 
-  `mise tasks` lists everything else (auth:generate, db:generate,
-  migrate:remote, secret:put, deploy). See CLAUDE.md for architecture.
+  See CLAUDE.md for architecture.
 
 project_slug:
   type: str
@@ -108,7 +104,7 @@ cloudflare_account_subdomain:
     Cloudflare account subdomain — the `<sub>` in `<worker>.<sub>.workers.dev`
     (find it in the Workers dashboard URL). Used to seed BETTER_AUTH_TRUSTED_ORIGINS
     with `https://*.<sub>.workers.dev` so Workers Builds preview URLs pass auth
-    on the very first deploy, before mise has a chance to patch BETTER_AUTH_URL.
+    on the very first deploy, before `bun run deploy` has a chance to patch BETTER_AUTH_URL.
     Leave empty to skip; the runtime auto-derives wildcards from BETTER_AUTH_URL
     once it's been patched to the deployed *.workers.dev URL.
   default: "knowsuchagency"

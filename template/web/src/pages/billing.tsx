@@ -53,7 +53,7 @@ export function Billing() {
       const message = err instanceof Error ? err.message : "Upgrade failed"
       toast.error(
         message.includes("404") || message.toLowerCase().includes("not found")
-          ? "Billing isn't configured — run `mise run stripe:bootstrap` first."
+          ? "Billing isn't configured — run `bun run stripe:bootstrap` first."
           : message,
       )
     },

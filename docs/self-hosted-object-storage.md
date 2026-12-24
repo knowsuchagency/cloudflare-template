@@ -188,7 +188,7 @@ environment:
 ```bash
 # Dokploy — push the updated backend.compose.yml + env vars, redeploy.
 # (If Mode 3 is active, also redeploy the app compose.)
-mise run deploy    # Worker side
+bun run deploy    # Worker side
 ```
 
 ## Verification

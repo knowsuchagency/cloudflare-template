@@ -19,7 +19,7 @@ The pieces are independent. You can move just the DB (Mode 2). You can move ever
 
 ## The three named modes
 
-- **Mode 1 — Full CF (default).** Worker + D1 + Assets. `mise init && mise deploy` renders a deployed app. No infra to run.
+- **Mode 1 — Full CF (default).** Worker + D1 + Assets. `bun run init && bun run deploy` renders a deployed app. No infra to run.
 - **Mode 2 — Hybrid.** Worker + `env.HYPERDRIVE` → Cloudflare Tunnel (Access-gated) → self-hosted Postgres. SPA stays on CF Assets. Keeps edge latency and cache behaviour; moves only the data layer. See [`self-hosted-database.md`](self-hosted-database.md).
 - **Mode 3 — Dokploy.** Bun + Hono container, Postgres on the same `dokploy-network` overlay. No CF runtime or tunnel in the data path. Maximum sovereignty. See [`self-hosted-runtime.md`](self-hosted-runtime.md) (do Mode 2 first).
 

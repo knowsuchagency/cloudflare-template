@@ -11,8 +11,7 @@ interface Env {
   // fresh project works before billing is configured.
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
-  // Price IDs live in wrangler.jsonc `vars` (filled by `mise run
-  // stripe:bootstrap`); declared here too so typecheck doesn't depend on
+  // Price IDs live in wrangler.jsonc `vars` (filled by `bun run // stripe:bootstrap`); declared here too so typecheck doesn't depend on
   // typegen ordering.
   STRIPE_PRO_PRICE_ID: string;
   STRIPE_METERED_PRICE_ID: string;

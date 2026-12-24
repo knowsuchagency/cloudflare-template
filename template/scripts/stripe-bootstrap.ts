@@ -172,5 +172,5 @@ console.log(`  STRIPE_METERED_PRICE_ID=${meteredPrice.id}`);
 console.log("");
 console.log("Remaining setup:");
 console.log("  • local:  ensure STRIPE_SECRET_KEY (+ STRIPE_WEBHOOK_SECRET from `stripe listen`) are in .dev.vars");
-console.log("  • remote: mise run stripe:secrets   (uploads both from .dev.vars)");
+console.log("  • remote: bun run stripe:secrets   (uploads both from .dev.vars)");
 console.log("  • remote: re-run with --url https://<deployed-origin> to create the webhook endpoint");

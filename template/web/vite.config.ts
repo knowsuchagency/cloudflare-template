@@ -11,7 +11,7 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-  // `mise run dev` runs Vite's dev server (this) alongside `wrangler dev`.
+  // `bun run dev` runs Vite's dev server (this) alongside `wrangler dev`.
   // Vite serves the SPA on :5173 with HMR; whatever paths the Worker is
   // mounted on (per wrangler.jsonc `run_worker_first`) get proxied to :8787
   // so the React app sees a single-origin world. `changeOrigin` stays false

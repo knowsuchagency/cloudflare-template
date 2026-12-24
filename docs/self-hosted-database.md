@@ -32,7 +32,7 @@ Why Access in the path: Workers VPC `vpc_services` doesn't yet support TCP (the 
 
 **Config:**
 - `wrangler.jsonc` — remove `d1_databases`, add `hyperdrive`.
-- `mise.toml` — swap D1 tasks (`d1:create`, `migrate:remote`) for Postgres tasks (`db:local:up`, `db:migrate:local`, `db:migrate:remote`, `hyperdrive:create`).
+- `package.json` — swap D1 scripts (`d1:create`, `migrate:remote`) for Postgres scripts (`db:local:up`, `db:migrate:local`, `db:migrate:remote`, `hyperdrive:create`).
 
 **New infra:**
 - `deploy/backend.compose.yml` — Dokploy compose for postgres (TLS + self-signed-cert init job) + cloudflared sidecar, both joined to `dokploy-network`.
@@ -43,9 +43,9 @@ Why Access in the path: Workers VPC `vpc_services` doesn't yet support TCP (the 
 1. Lift in the new source files and config. Delete the old D1 drizzle migrations (regenerated for pg).
 2. Run `scripts/cf-setup.py` to provision tunnel + DNS + Access. Emits `tunnel_token`, `access_client_id`, `access_client_secret`.
 3. Deploy `backend.compose.yml` to Dokploy with `TUNNEL_TOKEN` set. Wait for postgres `healthy` and cloudflared logs showing four `Registered tunnel connection` lines.
-4. `mise run hyperdrive:create` — idempotent wrapper that creates the Hyperdrive config (pinned to the tunnel hostname, with the Access client id/secret) and patches the id into `wrangler.jsonc`.
+4. `bun run hyperdrive:create` — idempotent wrapper that creates the Hyperdrive config (pinned to the tunnel hostname, with the Access client id/secret) and patches the id into `wrangler.jsonc`.
 5. Apply drizzle migrations to the remote pg from a throwaway container on `dokploy-network`.
-6. `mise run secret:put` (Better Auth secret), then `mise run deploy`.
+6. `bun run secret:put` (Better Auth secret), then `bun run deploy`.
 
 ## Reference implementation
 
@@ -86,8 +86,8 @@ docker run --rm --network dokploy-network -e PGPASSWORD=$POSTGRES_PASSWORD postg
 
 ## Rollback
 
-1. `git checkout <pre-migration-tag> -- wrangler.jsonc src/lib/better-auth/index.ts drizzle.config.ts better-auth.config.ts package.json mise.toml`
-2. `rm -rf drizzle && bun install && mise run auth:generate && mise run db:generate`
-3. `mise run d1:create && mise run migrate:remote`
+1. `git checkout <pre-migration-tag> -- wrangler.jsonc src/lib/better-auth/index.ts drizzle.config.ts better-auth.config.ts package.json scripts/`
+2. `rm -rf drizzle && bun install && bun run auth:generate && bun run db:generate`
+3. `bun run d1:create && bun run migrate:remote`
 
 The Dokploy postgres + cloudflared stack can stay running in parallel during validation and be destroyed after.

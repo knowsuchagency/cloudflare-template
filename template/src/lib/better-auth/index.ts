@@ -99,7 +99,7 @@ export const auth = (env: Env) => {
     trustedOrigins: deriveTrustedOrigins(env),
     // Billing degrades gracefully: without STRIPE_SECRET_KEY the plugin (and
     // its createCustomerOnSignUp hook) is skipped, so sign-up works in a
-    // fresh project before `mise run stripe:bootstrap` has been run.
+    // fresh project before `bun run stripe:bootstrap` has been run.
     plugins: env.STRIPE_SECRET_KEY ? [stripePlugin(env)] : [],
   });
 };

@@ -19,7 +19,8 @@ The root contains `copier.yml` and a `template/` subdirectory. Generated project
   `template/web/src/pages/reset-password.tsx.jinja`,
   `template/src/lib/better-auth/options.ts.jinja`,
   `template/src/lib/email/reset-password.ts.jinja`,
-  `template/CLAUDE.md.jinja`
+  `template/CLAUDE.md.jinja`,
+  `template/scripts/*.sh.jinja`
   (run `find template -name '*.jinja'` for the authoritative, current set)
 
 If you need to inject a new variable somewhere, add it to `copier.yml` questions and rename the target file with a `.jinja` suffix (`git mv`) before editing. Copier's default template suffix is configured as `.jinja` — files without the suffix are NOT rendered, even if they contain `{{ }}`.
@@ -28,10 +29,10 @@ If you need to inject a new variable somewhere, add it to `copier.yml` questions
 
 ```bash
 rm -rf /tmp/smoke && uvx copier copy --trust --defaults --data project_slug=smoke-test . /tmp/smoke
-(cd /tmp/smoke && mise exec -- bun run typecheck && mise exec -- bun run test && cd web && mise exec -- bun run typecheck && mise exec -- bun run build)
+(cd /tmp/smoke && bun run typecheck && bun run test && bun run web:build)
 ```
 
-`--trust` is required because the template runs `_tasks` (bun install, wrangler types). Without it copier refuses to execute them. Prefix bun with `mise exec --` so native deps (better-sqlite3) resolve against the pinned node, not whatever is on PATH.
+`--trust` is required because the template runs `_tasks` (`scripts/setup.sh`). Without it copier refuses to execute them. Run bun with the pinned node on PATH (`source scripts/toolchain.sh`) so native deps (better-sqlite3) resolve against it.
 
 ## Regenerating generated artifacts (schema, migrations, shadcn components)
 
@@ -40,9 +41,9 @@ Several checked-in template files are *outputs* of tools that cannot run at the 
 ```bash
 rm -rf /tmp/smoke && uvx copier copy --trust --defaults --data project_slug=smoke-test . /tmp/smoke
 cd /tmp/smoke
-mise exec -- bun run auth:generate            # rewrites src/db/schema.ts (Better Auth CLI)
-mise exec -- bunx drizzle-kit generate --name <label>   # emits drizzle/NNNN_<label>.sql + meta
-(cd web && mise exec -- bunx shadcn@latest add <component>)  # answer overwrite prompts with n
+bun run auth:generate            # rewrites src/db/schema.ts (Better Auth CLI)
+bunx drizzle-kit generate --name <label>   # emits drizzle/NNNN_<label>.sql + meta
+(cd web && bunx shadcn@latest add <component>)  # answer overwrite prompts with n
 # copy back: src/db/schema.ts, drizzle/NNNN_*.sql, drizzle/meta/{NNNN_snapshot,_journal}.json,
 #            web/src/components/ui/*.tsx
 # then: grep the copied files for "smoke-test" (must be empty), verify the new SQL is additive

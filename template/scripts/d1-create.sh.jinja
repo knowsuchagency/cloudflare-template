@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# `bun run d1:create`: Create the remote D1 and patch database_id into wrangler.jsonc (idempotent)
+set -e
+cd "$(dirname "$0")/.."
+
+placeholder="REPLACE_WITH_ID_FROM_wrangler_d1_create"
+
+# Anchor on the surrounding quotes: this prod placeholder is a prefix of the
+# preview one ("..._create_preview"), so an unquoted match/replace would also
+# hit (and corrupt) the preview placeholder.
+if ! grep -q "\"$placeholder\"" wrangler.jsonc; then
+  echo "✓ wrangler.jsonc already has a database_id — skipping"
+  exit 0
+fi
+
+command -v jq >/dev/null 2>&1 || { echo "✗ d1:create requires jq (https://jqlang.org)" >&2; exit 1; }
+
+id=""
+if list_json=$(bunx wrangler d1 list --json 2>/dev/null); then
+  id=$(printf '%s' "$list_json" | jq -r --arg name "{{ d1_database_name }}" '.[] | select(.name == $name) | .uuid' | head -1)
+fi
+
+if [ -n "$id" ]; then
+  echo "• remote D1 '{{ d1_database_name }}' already exists — reusing $id"
+else
+  # Answer wrangler's interactive "add binding for me?" prompt with "n" so it does not
+  # append a second d1_databases entry — we patch the existing DB binding ourselves.
+  create_out=$(printf 'n\n' | bunx wrangler d1 create "{{ d1_database_name }}" 2>&1) || {
+    printf '%s\n' "$create_out" >&2
+    exit 1
+  }
+  printf '%s\n' "$create_out"
+  id=$(printf '%s' "$create_out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
+fi
+
+if [ -z "$id" ]; then
+  echo "✗ could not determine D1 database_id from wrangler output" >&2
+  exit 1
+fi
+
+tmp=$(mktemp)
+sed "s|\"$placeholder\"|\"$id\"|" wrangler.jsonc > "$tmp" && mv "$tmp" wrangler.jsonc
+echo "✓ wrangler.jsonc patched with database_id $id"
