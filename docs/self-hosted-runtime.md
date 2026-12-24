@@ -44,7 +44,7 @@ That means Mode 2 and Mode 3 share 100% of the HTTP handler surface. Adding a ne
 - `wrangler.jsonc` — `"main": "src/index.worker.ts"`.
 - `package.json` — `module` → `src/index.worker.ts`; add `"start": "bun run src/index.bun.ts"`.
 - `tsconfig.json` — add `"bun"` to `types`.
-- `mise.toml` — add `docker:build` / `docker:run` tasks.
+- `package.json` — add `docker:build` / `docker:run` scripts.
 
 **New infra:**
 - `Dockerfile` + `.dockerignore` — multi-stage: builder compiles the SPA and runs `bun install`; runtime copies `dist`, `node_modules`, and `src/`, runs `bun run src/index.bun.ts`.
@@ -53,7 +53,7 @@ That means Mode 2 and Mode 3 share 100% of the HTTP handler surface. Adding a ne
 
 ## Order of operations
 
-1. Refactor source to dual entrypoints (`app.ts` + `index.worker.ts` + `index.bun.ts` + `env-bun.ts`); delete old `index.ts`. Smoke-test locally: `bun install && mise run typecheck && mise db:local:up && mise run docker:build && mise run docker:run`. `curl localhost:3000/api/auth/sign-up/email` should return 200.
+1. Refactor source to dual entrypoints (`app.ts` + `index.worker.ts` + `index.bun.ts` + `env-bun.ts`); delete old `index.ts`. Smoke-test locally: `bun install && bun run typecheck && bun run db:local:up && bun run docker:build && bun run docker:run`. `curl localhost:3000/api/auth/sign-up/email` should return 200.
 2. Add the `$slug-postgres` alias to `backend.compose.yml`'s postgres service; redeploy. Verify with `docker run --rm --network dokploy-network alpine getent hosts $slug-postgres`.
 3. Build the image on the Dokploy host (`docker build -t $slug-app:latest .`) or push to a registry and reference it in `app.compose.yml`.
 4. Create a Dokploy compose project `--source-type raw` pointing at `deploy/app.compose.yml`. Set env vars (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`).

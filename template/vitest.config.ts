@@ -14,6 +14,9 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
+        // the AI binding is `remote: true`, which needs a Cloudflare login; tests
+        // stub it, so they run without one (CI, cloud sessions)
+        remoteBindings: false,
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: migrations,

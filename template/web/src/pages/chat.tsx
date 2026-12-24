@@ -30,7 +30,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 // full transcript each turn — only token *usage* is persisted (D1 ai_usage,
 // via the server's onFinish hook). `credentials: "include"` ships the
 // session cookie so the server's getSession() succeeds (same origin in
-// prod; `mise dev` proxies /api).
+// prod; `bun run dev` proxies /api).
 //
 // The transcript renders inside shadcn's MessageScroller, which handles
 // scroll anchoring and auto-follow of the streaming reply (only while the

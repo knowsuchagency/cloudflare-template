@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# `bun run d1:create-preview`: Create the remote preview D1 ({{ d1_database_name }}-preview) and patch its database_id into env.preview in wrangler.jsonc (idempotent)
+set -e
+cd "$(dirname "$0")/.."
+
+placeholder="REPLACE_WITH_ID_FROM_wrangler_d1_create_preview"
+
+# Anchor on the surrounding quotes for symmetry with d1:create (keeps the
+# match exact regardless of any future placeholder that shares this prefix).
+if ! grep -q "\"$placeholder\"" wrangler.jsonc; then
+  echo "✓ wrangler.jsonc already has a preview database_id — skipping"
+  exit 0
+fi
+
+command -v jq >/dev/null 2>&1 || { echo "✗ d1:create-preview requires jq (https://jqlang.org)" >&2; exit 1; }
+
+id=""
+if list_json=$(bunx wrangler d1 list --json 2>/dev/null); then
+  id=$(printf '%s' "$list_json" | jq -r --arg name "{{ d1_database_name }}-preview" '.[] | select(.name == $name) | .uuid' | head -1)
+fi
+
+if [ -n "$id" ]; then
+  echo "• remote D1 '{{ d1_database_name }}-preview' already exists — reusing $id"
+else
+  create_out=$(printf 'n\n' | bunx wrangler d1 create "{{ d1_database_name }}-preview" 2>&1) || {
+    printf '%s\n' "$create_out" >&2
+    exit 1
+  }
+  printf '%s\n' "$create_out"
+  id=$(printf '%s' "$create_out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1)
+fi
+
+if [ -z "$id" ]; then
+  echo "✗ could not determine preview D1 database_id from wrangler output" >&2
+  exit 1
+fi
+
+tmp=$(mktemp)
+sed "s|\"$placeholder\"|\"$id\"|" wrangler.jsonc > "$tmp" && mv "$tmp" wrangler.jsonc
+echo "✓ wrangler.jsonc patched with preview database_id $id"

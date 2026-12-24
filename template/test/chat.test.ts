@@ -12,7 +12,7 @@
  * Cloudflare's remote network (needs account credentials + bills usage). Both
  * guards above run *before* c.env.AI is touched, so they exercise the full
  * Worker route through SELF.fetch without depending on real inference. Verify
- * streaming manually with `mise dev` (proxies to remote AI) — see CLAUDE.md.
+ * streaming manually with `bun run dev` (proxies to remote AI) — see CLAUDE.md.
  */
 import { SELF } from "cloudflare:test";
 import { describe, expect, test } from "vitest";

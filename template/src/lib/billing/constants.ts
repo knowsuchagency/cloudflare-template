@@ -1,5 +1,5 @@
 // Billing knobs. The Stripe-side objects (meter, product, prices) are created
-// by `mise run stripe:bootstrap` (scripts/stripe-bootstrap.ts) — keep these
+// by `bun run stripe:bootstrap` (scripts/stripe-bootstrap.ts) — keep these
 // numbers in sync with that script if you change the plan shape.
 
 /** Tokens a signed-in user without a subscription may burn per UTC calendar month. */

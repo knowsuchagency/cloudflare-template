@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# `bun run worktree-init`: a fresh worktree with prod data in the local D1 (read-only export).
+set -e
+cd "$(dirname "$0")/.."
+
+bunx wrangler whoami >/dev/null 2>&1 || {
+  echo "✗ wrangler is not authenticated — run: bunx wrangler login" >&2
+  echo "  (or export CLOUDFLARE_API_TOKEN, e.g. via: fnox exec -- bun run worktree-init)" >&2
+  exit 1
+}
+
+bun install
+bun install --cwd web
+
+if [ -f .dev.vars ]; then
+  echo "• .dev.vars already exists — leaving it alone"
+else
+  {
+    echo "BETTER_AUTH_URL=http://localhost:5173"
+    printf 'BETTER_AUTH_SECRET=%s\n' "$(openssl rand -base64 32)"
+  } > .dev.vars
+  echo "✓ created .dev.vars"
+fi
+
+# Wipe local D1 so re-running this task is idempotent (no PK conflicts on re-import).
+# Destructive only against the local miniflare SQLite file — never touches remote.
+rm -rf .wrangler/state/v3/d1
+echo "✓ wiped local D1 state"
+
+bun run migrate:local
+
+# Pull prod data via read-only export. --no-schema skips DDL (migrations above
+# created it). If the project adds FTS or other virtual tables, narrow this
+# with `--table=<name>` flags so the local triggers — not the export's
+# shadow-table INSERTs — populate the FTS index.
+out=$(mktemp -t {{ project_slug }}-prod-data.XXXXXX.sql)
+trap 'rm -f "$out"' EXIT
+
+bunx wrangler d1 export {{ d1_database_name }} --remote --no-schema --output="$out"
+
+# Strip rows from D1's internal metadata tables. `migrate:local` above already
+# inserted a row in d1_migrations (and bumped sqlite_sequence) for the same
+# migrations prod has, so re-importing them collides on the PRIMARY KEY.
+# These tables are wrangler's bookkeeping, not app data.
+sed -i.bak -E '/^INSERT INTO "(d1_migrations|sqlite_sequence)" /d' "$out" && rm -f "$out.bak"
+
+# Apply via sqlite3 CLI rather than `wrangler d1 execute --local` because
+# wrangler enforces D1's ~1MB per-statement limit even locally, and large
+# row payloads (e.g. blobs, long text columns) can blow past it
+# (SQLITE_TOOBIG). The miniflare SQLite file has no such cap.
+command -v sqlite3 >/dev/null 2>&1 || { echo "✗ worktree-init requires the sqlite3 CLI" >&2; exit 1; }
+sqlite_file=$(find .wrangler/state/v3/d1/miniflare-D1DatabaseObject -maxdepth 1 -name '*.sqlite' ! -name 'metadata.sqlite' -print -quit)
+[ -n "$sqlite_file" ] || { echo "✗ could not locate local D1 SQLite file under .wrangler/state/v3/d1" >&2; exit 1; }
+sqlite3 "$sqlite_file" ".read $out"
+
+echo "✓ local D1 populated from prod data"
+
+# Build the SPA so wrangler.jsonc's assets.directory (./web/dist) exists
+# for the first `bun run dev` — wrangler dev refuses to start without it.
+bun run web:build
+
+echo "✓ ready — run: bun run dev"

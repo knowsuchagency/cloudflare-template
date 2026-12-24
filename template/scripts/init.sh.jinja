@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# `bun run init [--headless] [--github]`: scripts/setup.sh, then (when wrangler is
+# authenticated) the remote D1, BETTER_AUTH_SECRET and remote migrations.
+set -e
+cd "$(dirname "$0")/.."
+headless=false
+github=false
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --headless) headless=true ;;
+    --github) github=true ;;
+    *) echo "✗ unknown flag: $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+if [ "$headless" = "true" ]; then
+  have_token=0
+  [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && have_token=1
+  [ -n "${CLOUDFLARE_API_KEY:-}" ] && [ -n "${CLOUDFLARE_EMAIL:-}" ] && have_token=1
+  if [ "$have_token" = "0" ]; then
+    echo "✗ --headless needs one of:" >&2
+    echo "    CLOUDFLARE_API_TOKEN           (scoped token, preferred)" >&2
+    echo "    CLOUDFLARE_API_KEY + CLOUDFLARE_EMAIL  (global key fallback)" >&2
+    echo "  Export them, or run under a secret manager, e.g." >&2
+    echo "    fnox exec -- bun run init --headless" >&2
+    exit 1
+  fi
+  bunx wrangler whoami >/dev/null 2>&1 || {
+    echo "✗ wrangler whoami rejected the provided credentials" >&2
+    exit 1
+  }
+  echo "✓ wrangler authenticated"
+fi
+
+if [ "$github" = "true" ]; then
+  command -v gh >/dev/null 2>&1 || { echo "✗ --github requires the gh CLI (https://cli.github.com)" >&2; exit 1; }
+  gh auth status >/dev/null 2>&1 || { echo "✗ gh is not authenticated — run: gh auth login" >&2; exit 1; }
+  if [ ! -d .git ]; then
+    git init -b main >/dev/null
+    echo "✓ git initialized"
+  fi
+fi
+
+bash scripts/setup.sh
+
+# Remote bootstrap — only if wrangler is already authenticated (always true under
+# --headless, and true in interactive mode once the user has run `bunx wrangler login`).
+# Provisions D1, uploads BETTER_AUTH_SECRET, and applies the initial migration to the
+# remote D1 so `bun run deploy` immediately after init yields a working auth endpoint.
+if bunx wrangler whoami >/dev/null 2>&1; then
+  bun run d1:create
+  bun run secret:put
+  bun run migrate:remote
+  bun run d1:replicate
+  bun run d1:create-preview
+  bun run migrate:remote-preview
+  # `bun run logpush:setup` is intentionally NOT auto-run — it's opt-in.
+  # The Worker is already logpush-eligible (`logpush: true` in wrangler.jsonc),
+  # so you can wire up a Logpush job to R2 whenever you actually need
+  # long-term archival, off-vendor analytics, or compliance retention.
+  # `bun run secret:put-preview` is also opt-in — the preview Worker has to be
+  # deployed at least once before secrets can be set on it. Run it after the
+  # first `bun run deploy:preview` (or after the first Workers Builds preview
+  # run completes) and before exercising auth flows on the preview URL.
+else
+  echo "ℹ Skipping remote bootstrap — run \`bunx wrangler login\` (or re-run init with --headless), then \`bun run d1:create && bun run secret:put && bun run migrate:remote && bun run d1:replicate && bun run d1:create-preview && bun run migrate:remote-preview\`"
+fi
+
+# If a git repo exists with no commits yet (either user-initialized or
+# created by --github above), make the initial commit. This captures
+# .copier-answers.yml (so future `copier update` knows the rendered state),
+# the wrangler.jsonc patched with the real D1 ID, the .gitignore, etc. —
+# everything the template wrote and `bun run init` configured. Runs
+# regardless of --github so users who only want a local repo still get
+# their copier metadata tracked.
+if [ -d .git ] && ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+  git add -A
+  git commit -q -m "initial commit from cloudflare-better-auth-d1 template"
+  echo "✓ initial commit (includes .copier-answers.yml for future copier update)"
+fi
+
+if [ "$github" = "true" ]; then
+  if git remote get-url origin >/dev/null 2>&1; then
+    echo "• origin already set — skipping gh repo create"
+  else
+    gh repo create "{{ project_slug }}" --private --source=. --push
+    echo "✓ private GitHub repo created and upstream set"
+  fi
+fi
