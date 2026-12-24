@@ -4,7 +4,10 @@
 toolchain="${TOOLCHAIN_DIR:-$HOME/.local/share/toolchain}"
 node_version="$(sed -n 's/.*"node": *"\([0-9][^"]*\)".*/\1/p' package.json | head -1)"
 bun_version="$(sed -n 's/.*"packageManager": *"bun@\([^"+]*\).*/\1/p' package.json | head -1)"
-case "$(uname -m)" in aarch64) npm_arch=arm64 bun_arch=aarch64 ;; *) npm_arch=x64 bun_arch=x64 ;; esac
+host_os="$(uname -s | tr '[:upper:]' '[:lower:]')" # linux or darwin
+case "$(uname -m)" in aarch64 | arm64) npm_arch=arm64 bun_arch=aarch64 ;; *) npm_arch=x64 bun_arch=x64 ;; esac
+node_pkg="node-$host_os-$npm_arch" # npm names the Apple Silicon one differently
+[ "$node_pkg" != node-darwin-arm64 ] || node_pkg=node-bin-darwin-arm64
 
 # fetch_tool <npm package> <tarball name> <version> <dir>: unpacked aside, then moved in
 # place, so an interrupted download never looks installed
@@ -25,10 +28,10 @@ fetch_tool() {
 node_dir="$toolchain/node-$node_version"
 bun_dir="$toolchain/bun-$bun_version"
 # node 26 links libatomic, which a bare Ubuntu lacks; only root (a cloud session) can add it
-if ! ldconfig -p | grep -q 'libatomic\.so\.1' && [ "$(id -u)" = 0 ]; then
+if [ "$host_os" = linux ] && ! ldconfig -p | grep -q 'libatomic\.so\.1' && [ "$(id -u)" = 0 ]; then
   apt-get install -y -qq libatomic1 >/dev/null || { apt-get update -qq && apt-get install -y -qq libatomic1 >/dev/null; }
 fi
-fetch_tool "node-linux-$npm_arch" "node-linux-$npm_arch" "$node_version" "$node_dir" &&
-  fetch_tool "@oven/bun-linux-$bun_arch" "bun-linux-$bun_arch" "$bun_version" "$bun_dir" &&
+fetch_tool "$node_pkg" "$node_pkg" "$node_version" "$node_dir" &&
+  fetch_tool "@oven/bun-$host_os-$bun_arch" "bun-$host_os-$bun_arch" "$bun_version" "$bun_dir" &&
   ln -sf bun "$bun_dir/bin/bunx" &&
   export PATH="$node_dir/bin:$bun_dir/bin:$PATH"
