@@ -26,7 +26,7 @@ if [ "$headless" = "true" ]; then
     echo "    fnox exec -- bun run init --headless" >&2
     exit 1
   fi
-  bunx wrangler whoami >/dev/null 2>&1 || {
+  bunx wrangler whoami --json >/dev/null 2>&1 || {
     echo "✗ wrangler whoami rejected the provided credentials" >&2
     exit 1
   }
@@ -44,11 +44,12 @@ fi
 
 bash scripts/setup.sh
 
+# `whoami` exits 0 even when logged out; only `whoami --json` exits non-zero.
 # Remote bootstrap — only if wrangler is already authenticated (always true under
 # --headless, and true in interactive mode once the user has run `bunx wrangler login`).
 # Provisions D1, uploads BETTER_AUTH_SECRET, and applies the initial migration to the
 # remote D1 so `bun run deploy` immediately after init yields a working auth endpoint.
-if bunx wrangler whoami >/dev/null 2>&1; then
+if bunx wrangler whoami --json >/dev/null 2>&1; then
   bun run d1:create
   bun run secret:put
   bun run migrate:remote

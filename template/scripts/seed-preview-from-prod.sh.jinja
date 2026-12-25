@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 command -v jq >/dev/null 2>&1 || { echo "✗ seed:preview-from-prod requires jq" >&2; exit 1; }
-bunx wrangler whoami >/dev/null 2>&1 || { echo "✗ wrangler not authenticated — run: bunx wrangler login" >&2; exit 1; }
+bunx wrangler whoami --json >/dev/null 2>&1 || { echo "✗ wrangler not authenticated — run: bunx wrangler login" >&2; exit 1; }
 
 # 1. Discover prod's user-data tables (skip wrangler/SQLite bookkeeping). The
 #    set is the source of truth — anything you add via a migration shows up

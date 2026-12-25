@@ -22,6 +22,8 @@ bun run dev                  # http://localhost:8787
 bun run deploy               # ship to *.workers.dev
 ```
 
+`bun run dev` also works without a login, except `/api/chat` (Workers AI runs only on Cloudflare).
+
 `init` only provisions remote resources when wrangler is already authenticated. If you skipped `wrangler login`, it prints a hint and moves on — run `bun run d1:create && bun run secret:put && bun run migrate:remote` yourself once you've logged in. `d1:create` and `secret:put` require `jq`.
 
 ### Billing (optional)
@@ -44,7 +46,7 @@ Local webhooks: `stripe listen --forward-to localhost:8787/api/auth/stripe/webho
 
 ```bash
 export CLOUDFLARE_API_TOKEN=...
-bun run init --headless          # validates via `wrangler whoami`, then provisions D1,
+bun run init --headless          # validates via `wrangler whoami --json`, then provisions D1,
                               # uploads the auth secret, and applies remote migrations
 ```
 
