@@ -66,7 +66,7 @@ This project was generated with the **{{ design_system }}** design system. The l
 - **Auth-gated.** The route 401s without a session — anonymous traffic must never reach `env.AI.run` and burn neurons. The UI lives behind `RequireAuth` at `/chat`.
 - **Metered.** Before touching `env.AI` the route checks the caller's billing state and 402s (`code: "free_quota_exhausted"`) when a free-tier user has burned their monthly allotment. After each stream, `streamText`'s `onFinish` reports `usage.totalTokens` via `ctx.waitUntil` — a D1 upsert for everyone plus a Stripe meter event for subscribers. See "Billing (Stripe)" below.
 - **Transcript is stateless.** No chat-history table: `useChat` holds the transcript in React state and re-sends the full message array each turn for multi-turn context (only token *usage* is persisted, in `ai_usage`). To persist transcripts, add a table in `src/db/app-schema.ts` and key it on `session.user.id`.
-- **Local dev bills real usage.** `wrangler dev` (so `bun run dev`) proxies AI to Cloudflare's GPU network — no `--remote` needed, but inference is charged even locally. Pick a smaller model or mock during heavy iteration.
+- **Local dev bills real usage.** `wrangler dev` (so `bun run dev`) proxies AI to Cloudflare's GPU network — no `--remote` needed, but inference is charged even locally. Pick a smaller model or mock during heavy iteration. Without a Cloudflare login, `bun run dev` passes `--local`: everything runs except AI, so `/api/chat` errors.
 - Swap the model by editing the `workersai("…")` id in `src/index.ts`. The `default` gateway is auto-provisioned on first use; create a named gateway in the dashboard if you want custom caching/rate-limit rules.
 
 ## Billing (Stripe)
